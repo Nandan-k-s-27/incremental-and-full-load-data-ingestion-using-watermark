@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "databricks_poc"
+version = "10.0.1"
+description = "Azure Databricks Data Warehouse POC — Serverless + Unity Catalog, Bronze layer, run_id/batch_id control plane."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Nandan" }]
+
+dependencies = [
+    # pyspark intentionally NOT listed here — Databricks Serverless/Job
+    # compute always provides its own pinned pyspark version at runtime.
+    # Declaring it here caused a pip dependency conflict when installing
+    # this wheel on a Serverless notebook (pyspark==4.1.0 preinstalled
+    # vs. this package's pyspark<4.0 constraint).
+    "pymongo>=4.6",  # Mongo source reads (get_mongo_dataframe) -- pure
+                     # Python, safe to declare here unlike pyspark above.
+    "mysql-connector-python>=8.0",  # MySQL source reads (reader_factory._read_mysql)
+                                     # -- pure Python, same rationale as pymongo:
+                                     # Serverless doesn't support attaching the
+                                     # MySQL JDBC driver JAR the classic way.
+    "pandas>=2.0,<3.0",  # used by reader_factory.py to bridge mysql/mongo
+                          # pure-Python reads into spark.createDataFrame()
+]
+
+[project.optional-dependencies]
+dev = [
+    "pyspark>=3.5,<4.0",   # only needed for local/CI test runs outside Databricks
+    "pytest>=7.4",
+    "pytest-mock>=3.12",
+    "chispa>=0.9",
+    "build>=1.0",
+]
+
+[project.entry-points."console_scripts"]
+main = "databricks_poc.pipelines.main_pipeline:main"
+vacuum = "databricks_poc.jobs.vacuum_job:main"
+send_run_summary = "databricks_poc.scripts.send_run_summary:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,98 @@
+bundle:
+  name: databricks-poc
+artifacts:
+  default:
+    type: whl
+    build: python -m build
+    path: .
+resources:
+  jobs:
+    main_pipeline_job:
+      name: main-pipeline
+      performance_target: STANDARD   # opt out of the warm/performance-optimized pool
+      max_concurrent_runs: 5   # NEW — must be >= ADF ForEach "Batch count" (set to 5),
+                                # otherwise Databricks queues parallel run-now calls and
+                                # runs them one at a time, defeating the ForEach change.
+      tasks:
+        - task_key: run_pipeline
+          python_wheel_task:
+            package_name: databricks_poc
+            entry_point: main
+          environment_key: serverless_env
+          max_retries: 1
+          min_retry_interval_millis: 60000   # 60 seconds, per Guidebook Section 10.4
+          disable_auto_optimization: true   # NEW — stops serverless from adding its own retries
+      environments:
+        - environment_key: serverless_env
+          spec:
+            environment_version: "2"   # confirm current supported value in-workspace
+            dependencies:
+              - dist/*.whl
+              - pymongo   # MongoDB source reads (reader_factory.get_mongo_dataframe) --
+                          # pure Python, safe on serverless (unlike the Mongo Spark Connector,
+                          # which is a JVM/Maven library serverless cannot attach).
+              - mysql-connector-python   # NEW: MySQL source reads (reader_factory.get_mysql_dataframe) --
+                                          # same rationale as pymongo above: Serverless can't attach
+                                          # the MySQL Connector/J JDBC driver JAR (Maven/library
+                                          # install unsupported; driver not pre-bundled, GPL licensing).
+              - pandas   # NEW: reader_factory.py uses pandas to bridge the mysql/mongo
+                         # pure-Python reads into spark.createDataFrame(). — not in source spec: a second, independently
+    # scheduled job for the retention sweep closes the Guidebook 17.2 gap
+    # (VACUUM does not run by itself). Runs daily, off-peak, separate from
+    # the main ingestion pipeline so a retention-sweep failure never
+    # blocks or delays ingestion.
+    vacuum_job:
+      name: vacuum-retention
+      tasks:
+        - task_key: run_vacuum
+          python_wheel_task:
+            package_name: databricks_poc
+            entry_point: vacuum
+          environment_key: serverless_env
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          disable_auto_optimization: true   # NEW — stops serverless from adding its own retries
+      schedule:
+        quartz_cron_expression: "0 0 0 * * ?"   # 00:00 daily, off-peak
+        timezone_id: "Asia/Kolkata"
+        pause_status: PAUSED #UNPAUSED
+      environments:
+        - environment_key: serverless_env
+          spec:
+            environment_version: "2"
+            dependencies:
+              - dist/*.whl
+
+    # v10.5 (new): sends ONE consolidated Teams summary after ADF's
+    # ForEach has finished dispatching every table's job for a run_id.
+    # Triggered by a new ADF Web activity placed right after the
+    # ForEach (parallel to BatchLogEnd, Guidebook Section 10.2) -- NOT
+    # wired as a second task inside main_pipeline_job, since that job
+    # runs once PER TABLE, not once per overall run; a dependent task
+    # there would fire 7 times with incomplete data instead of once
+    # with the full run's alerts.
+    run_summary_job:
+      name: run-summary
+      parameters:
+        - name: run_id
+          default: ""
+      tasks:
+        - task_key: send_summary
+          python_wheel_task:
+            package_name: databricks_poc
+            entry_point: send_run_summary
+            parameters: ["--run-id", "{{job.parameters.run_id}}"]
+          environment_key: serverless_env
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          disable_auto_optimization: true   # NEW — stops serverless from adding its own retries
+      environments:
+        - environment_key: serverless_env
+          spec:
+            environment_version: "2"
+            dependencies:
+              - dist/*.whl
+
+targets:
+  dev:
+    workspace: {host: https://adb-<workspace-id>.<region>.azuredatabricks.net}

@@ -1,0 +1,72 @@
+name: deploy
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Bundle target to deploy (dev or prod)"
+        required: true
+        default: "dev"
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Setup Python
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Upgrade pip
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+
+      # Install project and development dependencies
+      - name: Install project
+        run: python -m pip install -e ".[dev]"
+
+      # Run unit tests
+      - name: Run tests
+        run: pytest tests/
+
+      # Install Python build package
+      - name: Install build tool
+        run: python -m pip install build
+
+      # Build wheel package
+      - name: Build wheel
+        run: python -m build
+
+      # Verify wheel exists
+      - name: Verify wheel
+        run: ls -la dist
+
+      # Install Databricks CLI
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      # Deploy automatically on push to main
+      - name: Deploy bundle (dev)
+        if: github.event_name == 'push'
+        run: databricks bundle deploy --target dev
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_DEV }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+
+      # Deploy manually to selected target
+      - name: Deploy bundle (manual target)
+        if: github.event_name == 'workflow_dispatch'
+        run: databricks bundle deploy --target ${{ github.event.inputs.target }}
+        env:
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_HOST: ${{ github.event.inputs.target == 'prod' && secrets.DATABRICKS_HOST_PROD || secrets.DATABRICKS_HOST_DEV }}
