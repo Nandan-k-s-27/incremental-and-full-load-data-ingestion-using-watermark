@@ -116,7 +116,9 @@ CONFIG.update(
         "vacuum_retention_hours": 336,
 
         # --- Key Vault ---
-        "keyvault_scope": "kv-dwh-poc-scope",  # Replace with your Databricks secret scope name
+        # Replace with the name of your Databricks-backed Azure Key Vault secret scope.
+        # Create it in your Databricks workspace: Secrets → Create scope → back by Azure Key Vault.
+        "keyvault_scope": "kv-your-scope-name",  # e.g. "kv-dwh-poc-scope"
         "notify_webhook_secret_key": "pipeline-alert-webhook",
 
         # --- MongoDB (example configuration) ---

@@ -54,7 +54,7 @@ resources:
           disable_auto_optimization: true   # NEW — stops serverless from adding its own retries
       schedule:
         quartz_cron_expression: "0 0 0 * * ?"   # 00:00 daily, off-peak
-        timezone_id: "Asia/Kolkata"
+        timezone_id: "UTC"                       # Replace with your preferred timezone, e.g. "America/New_York"
         pause_status: PAUSED #UNPAUSED
       environments:
         - environment_key: serverless_env

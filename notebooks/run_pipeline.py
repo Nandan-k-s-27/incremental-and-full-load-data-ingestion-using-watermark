@@ -35,11 +35,12 @@ from databricks_poc.pipelines import main_pipeline
 # precision) -- matches the new ADF Set Variable expression exactly, so
 # pipeline_log/pipeline_alerts (now run_id BIGINT, see sql/
 # migration_run_id_bigint_recreate.sql) never see a non-numeric run_id
-# from either trigger path. IST = UTC+5:30, fixed offset, no DST.
-IST = timezone(timedelta(hours=5, minutes=30))
+# from either trigger path.
+# Replace with your preferred timezone; defaults to UTC here.
+TZ = timezone.utc
 
 def _default_run_id() -> str:
-    return datetime.now(IST).strftime("%Y%m%d%H%M")
+    return datetime.now(TZ).strftime("%Y%m%d%H%M")
 
 run_id = dbutils.widgets.get("run_id") or _default_run_id()
 source_table = dbutils.widgets.get("source_table")

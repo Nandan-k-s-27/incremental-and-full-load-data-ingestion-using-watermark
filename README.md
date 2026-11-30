@@ -320,7 +320,7 @@ VALUES
     ('Operations_PG', 'postgresql',
      'pg-server-host', 'pg-database-name', 'pg-username', 'pg-password', 5432, true);
 ```
-*(Ensure secret names match keys stored in your Azure Key Vault secret scope, e.g. `kv-dwh-poc-scope`, configured in `src/databricks_poc/config/config.py`)*.
+*(Ensure secret names match keys stored in your Azure Key Vault secret scope, e.g. `kv-your-scope-name`, configured in `src/databricks_poc/config/config.py`)*.
 
 > **Configuration Note**: Before deploying to your own Azure Databricks environment, update the placeholder values (`<your-storage-account>`, `<workspace-id>.<region>`, `run_summary_job_id`, and `keyvault_scope`) in `databricks.yml`, `sql/create_tables.sql`, and `src/databricks_poc/config/config.py`.
 
