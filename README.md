@@ -1,5 +1,7 @@
 # Azure Databricks Data Warehouse (Serverless + Unity Catalog)
 
+![Architecture: Sources to Databricks to ADLS Gen2](docs/architecture.jpg)
+
 A production-grade, multi-source **Bronze Data Lakehouse** running on **Azure Databricks Serverless compute**, governed by **Unity Catalog**, and persisted to **Azure Data Lake Storage (ADLS) Gen2** as Delta Lake tables.
 
 ---
